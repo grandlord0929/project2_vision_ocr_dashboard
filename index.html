@@ -5,7 +5,7 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
     <title>멀티모달 OCR 분석 대시보드 - GBSA 기획조정실</title>
-    <!-- stlite CSS -->
+    <!-- stlite CSS (Using latest stable release for compatibility) -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@whitphx/stlite@0.71.0/build/stlite.css" />
     <style>
       body {
@@ -22,6 +22,8 @@
         justify-content: center;
         height: 100vh;
         text-align: center;
+        padding: 20px;
+        box-sizing: border-box;
       }
       .spinner {
         border: 4px solid rgba(255, 255, 255, 0.1);
@@ -44,62 +46,121 @@
       p {
         color: #94A3B8;
         font-size: 14px;
-        max-width: 400px;
+        max-width: 500px;
         line-height: 1.6;
+        margin: 4px 0;
+      }
+      .error-box {
+        background-color: rgba(239, 68, 68, 0.1);
+        border: 1px solid rgba(239, 68, 68, 0.2);
+        padding: 15px;
+        border-radius: 8px;
+        margin-top: 15px;
+        font-family: monospace;
+        font-size: 12px;
+        color: #F87171;
+        text-align: left;
+        max-width: 600px;
+        overflow-x: auto;
+        white-space: pre-wrap;
       }
     </style>
   </head>
   <body>
-    <!-- Loading Screen inside Browser -->
+    <!-- Loading Overlay -->
     <div id="loading">
       <div class="spinner"></div>
-      <h2>서버리스 대시보드 로딩 중...</h2>
-      <p>GitHub Pages WebAssembly(Pyodide) 환경에서 파이썬 및 데이터 모델을 직접 로드하고 있습니다. 최초 실행 시 약 10~20초가 소요될 수 있습니다.</p>
+      <h2 id="loading-title">서버리스 대시보드 구동 환경 준비 중...</h2>
+      <p id="loading-desc">WebAssembly 가상 파일 시스템에 파이썬 및 라이브러리 엔진을 적재하고 있습니다. 최초 구동 시 10~20초 소요됩니다.</p>
+      <div id="error-container"></div>
     </div>
 
+    <!-- React App Root -->
     <div id="root"></div>
 
-    <!-- stlite JS -->
+    <!-- stlite JS Loader -->
     <script src="https://cdn.jsdelivr.net/npm/@whitphx/stlite@0.71.0/build/stlite.js"></script>
     <script>
-      // Load vision_dashboard.py and cleaned dataset Excel dynamically from the repository
+      // 1. Unhandled Error Catcher to expose Pyodide/React crashes immediately on the screen
+      window.addEventListener('error', function(e) {
+        console.error("Global Error Caught:", e);
+        showError("화면 렌더링 중 오류가 발생했습니다.", e.message + "\nLine: " + e.lineno + ":" + e.colno);
+      });
+      window.addEventListener('unhandledrejection', function(e) {
+        console.error("Unhandled Rejection Caught:", e);
+        showError("비동기 처리 중 오류가 발생했습니다.", e.reason);
+      });
+
+      function showError(title, detail) {
+        const loadingEl = document.getElementById("loading");
+        const titleEl = document.getElementById("loading-title");
+        const descEl = document.getElementById("loading-desc");
+        const errContainer = document.getElementById("error-container");
+        
+        if (loadingEl) {
+          loadingEl.style.display = "flex";
+          // Stop spinner
+          const spinner = loadingEl.querySelector(".spinner");
+          if (spinner) spinner.style.display = "none";
+          
+          titleEl.innerHTML = "⚠️ 대시보드 구동 에러";
+          titleEl.style.color = "#EF4444";
+          descEl.innerHTML = title;
+          
+          errContainer.innerHTML = `
+            <div class="error-box">
+<strong>상세 에러 내용:</strong>
+${detail}
+
+<strong>해결책:</strong>
+1. 브라우저 캐시 삭제 후 다시 시도해 주세요 (Ctrl + F5).
+2. 파이썬 라이브러리 가상 로드 과정 중 일시적 지연일 수 있으므로 페이지를 새로고침해 주세요.
+            </div>
+          `;
+        }
+      }
+
+      // 2. Fetch required source files relative to GitHub Pages root
       Promise.all([
         fetch("app/vision_dashboard.py").then(res => {
-          if (!res.ok) throw new Error("대시보드 실행 파일을 찾을 수 없습니다.");
+          if (!res.ok) throw new Error("대시보드 소스 코드('app/vision_dashboard.py')를 서버에서 읽어올 수 없습니다.");
           return res.text();
         }),
         fetch("data/processed/ocr_cleaned_dataset.xlsx").then(res => {
-          if (!res.ok) throw new Error("정제 데이터 파일(Excel)을 찾을 수 없습니다.");
+          if (!res.ok) throw new Error("정제 데이터셋('data/processed/ocr_cleaned_dataset.xlsx')을 서버에서 읽어올 수 없습니다.");
           return res.arrayBuffer();
         })
       ])
       .then(([pyCode, excelBuffer]) => {
-        // Remove loading overlay once assets are ready to mount
-        const loadingEl = document.getElementById("loading");
-        if (loadingEl) {
-          loadingEl.style.display = "none";
-        }
+        // Change loading state description
+        document.getElementById("loading-title").innerHTML = "웹어셈블리 가상 서버 기동 중...";
+        document.getElementById("loading-desc").innerHTML = "브라우저 내 가상 환경(Pyodide)에서 대시보드 UI를 렌더링하는 중입니다.";
 
-        // Mount stlite app serverless inside the user's browser!
+        // Mount stlite app serverless at the ROOT directory to resolve absolute path issues in Pyodide
         stlite.mount(
           {
             requirements: ["pandas", "openpyxl", "altair"],
-            entrypoint: "app/vision_dashboard.py",
+            entrypoint: "vision_dashboard.py",
             files: {
-              "app/vision_dashboard.py": pyCode,
-              "app/ocr_cleaned_dataset.xlsx": new Uint8Array(excelBuffer)
+              "vision_dashboard.py": pyCode,
+              "ocr_cleaned_dataset.xlsx": new Uint8Array(excelBuffer)
             }
           },
           document.getElementById("root")
         );
+
+        // Hide loading screen after mounting starts
+        // We use a slight delay to allow React to start rendering on screen
+        setTimeout(() => {
+          const loadingEl = document.getElementById("loading");
+          if (loadingEl && !document.getElementById("error-container").innerHTML) {
+            loadingEl.style.display = "none";
+          }
+        }, 1200);
       })
       .catch(err => {
-        console.error(err);
-        document.getElementById("loading").innerHTML = `
-          <h2 style="color: #EF4444;">⚠️ 로딩 중 오류 발생</h2>
-          <p style="color: #F87171;">${err.message}</p>
-          <p style="font-size:12px; color: #64748B;">콘솔 로그를 확인해 주세요.</p>
-        `;
+        console.error("Asset Fetch Error:", err);
+        showError("필수 파일들을 서버에서 로드하는 데 실패했습니다.", err.message);
       });
     </script>
   </body>
