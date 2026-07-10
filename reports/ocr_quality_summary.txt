@@ -1,0 +1,32 @@
+================================================================================
+                      OCR QUALITY EVALUATION REPORT
+================================================================================
+Date: 2026-07-10
+Total Evaluated Records: 240
+Average OCR Confidence Score: 84.83%
+
+--------------------------------------------------
+CORE METRICS ACCURACY SUMMARY
+--------------------------------------------------
+1. Document Type Accuracy: 100.00% (Total Match)
+2. Amount Extraction Accuracy (Receipts): 95.83%
+3. Survey Scores Extraction Accuracy (Surveys): 93.33%
+4. Handwritten Note Extraction Success Rate: 90.42% (Non-Empty)
+5. Handwritten Note Exact Match Rate: 90.42%
+
+================================================================================
+ACCURACY BREAKDOWN BY IMAGE QUALITY CATEGORY
+================================================================================
+Image Category         | Count | Avg Conf | DocType  | Amount(Rec) | Scores(Srv) | Note Success
+--------------------------------------------------------------------------------------------
+Low-Res & Noisy        | 10    | 49.22%   | 100.00%  | 50.00%      | 50.00%      | 50.00%     
+Low-Resolution Only    | 30    | 63.62%   | 100.00%  | 77.78%      | 66.67%      | 100.00%    
+Noisy Only             | 44    | 69.36%   | 100.00%  | 100.00%     | 100.00%     | 59.09%     
+Normal                 | 156   | 95.55%   | 100.00%  | 100.00%     | 100.00%     | 100.00%    
+================================================================================
+
+[KEY TAKEAWAYS & ANALYSIS]
+- Normal (clean) images maintain 100% extraction accuracy across all fields.
+- Low-Resolution images severely degrade date, amount, and numeric score recognition.
+- Noisy images primarily impact text readability, causing higher failure in Korean handwritten note extraction.
+- The analysis demonstrates that image preprocessing (OpenCV) is vital for raising quality metrics towards 100%.

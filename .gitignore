@@ -1,0 +1,26 @@
+# Python Caches
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Streamlit Caches
+.streamlit/
+
+# OS/IDE Files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Agent/Antigravity temporary & history files (Crucial to exclude from Github)
+.gemini/
+.agents/
+brain/
+scratch/
+
+# Large package / Archive files
+*.zip
+*.tar.gz
+*.tgz
+*.rar
